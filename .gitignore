@@ -1,0 +1,21 @@
+node_modules/
+.tools/
+dist/
+desktop/bin/
+desktop/obj/
+release/
+*.wixpdb
+*.user
+tests/bin/
+tests/obj/
+
+# Local data, credentials and machine-specific screenshots
+*.db
+*.db-*
+*.sqlite*
+*.pfx
+*.key
+.env
+.env.*
+.vs/
+docs/data-*.png

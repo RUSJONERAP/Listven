@@ -1,0 +1,32 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Listven" Manufacturer="Listven" Version="0.2.2" Scope="perUser" UpgradeCode="1e598b29-65e1-48b1-9aaa-67cd1d2792df" InstallerVersion="500">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Listven is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
+    <Icon Id="ListvenIcon" SourceFile="desktop\Listven.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="ListvenIcon"/>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="Programs" Name="Programs">
+        <Directory Id="INSTALL" Name="Listven">
+          <Component Id="Application" Guid="166617af-e33d-4a0e-93fc-d8cb16b47c23">
+            <File Id="ListvenExe" Source="release\app-0.2.2\Listven.exe" KeyPath="yes"/>
+            <RemoveFile Id="StartupLink" Directory="StartupFolder" Name="Listven.lnk" On="uninstall"/>
+          </Component>
+          <Directory Id="Web" Name="web">
+            <Directory Id="Assets" Name="assets"/>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="StartupFolder"/><StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="Shortcut" Guid="172f5a00-c191-40c4-8005-d2ce07a2ed94">
+        <Shortcut Id="Start" Name="Listven" Target="[#ListvenExe]" WorkingDirectory="INSTALL" Icon="ListvenIcon"/>
+        <RegistryValue Root="HKCU" Key="Software\Listven" Name="Installed" Type="integer" Value="1" KeyPath="yes"/>
+      </Component>
+    </StandardDirectory>
+    <Feature Id="Product">
+      <ComponentRef Id="Application"/>
+      <ComponentRef Id="Shortcut"/>
+      <ComponentGroupRef Id="Pages"/>
+    </Feature>
+  </Package>
+</Wix>
