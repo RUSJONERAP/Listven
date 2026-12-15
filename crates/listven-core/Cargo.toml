@@ -1,0 +1,14 @@
+[package]
+name="listven-core"
+version="0.3.0"
+edition="2024"
+
+[dependencies]
+serde.workspace=true
+serde_json.workspace=true
+uuid.workspace=true
+rusqlite={version="0.44",features=["bundled","backup"]}
+regex="1"
+sha2="0.11"
+thiserror="2"
+tempfile="3"

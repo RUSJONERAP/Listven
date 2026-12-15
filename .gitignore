@@ -19,3 +19,6 @@ tests/obj/
 .env.*
 .vs/
 docs/data-*.png
+
+target/
+src-tauri/gen/

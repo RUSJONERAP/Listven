@@ -1,0 +1,14 @@
+PRAGMA trusted_schema=OFF;
+pragma journal_mode=WAL;
+ pragma synchronous=FULL;
+ pragma foreign_keys=ON;
+ pragma trusted_schema=OFF;
+ BEGIN IMMEDIATE;
+ CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY,rev TEXT,meta TEXT,doc TEXT,body TEXT,stamp INTEGER);
+ CREATE TABLE IF NOT EXISTS history(id TEXT REFERENCES notes(id) ON DELETE CASCADE,at INTEGER,doc TEXT,body TEXT);
+ CREATE INDEX IF NOT EXISTS versions ON history(id,at);
+ CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(id UNINDEXED,title,body,tags,files, tokenize='unicode61');
+ CREATE TABLE IF NOT EXISTS blobs(hash TEXT PRIMARY KEY,data BLOB,at INTEGER);
+ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
+ PRAGMA user_version=1;
+ COMMIT;

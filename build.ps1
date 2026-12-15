@@ -1,22 +1,29 @@
+#requires -Version 7.4
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location $PSScriptRoot
-if (!(Test-Path .tools/wix.exe)) { dotnet tool install wix --version 5.0.2 --tool-path .tools }
+$version = '0.3.0'
+$base = "Listven-$version-x64"
+$folder = "release/app-$version"
+$wix = if (Test-Path .tools/wix.exe) { '.tools/wix.exe' } else { (Get-Command wix.exe).Source }
+npm.cmd ci
 npm.cmd run build
-node icon.mjs
-$sdk=if(Test-Path .tools/sdk/dotnet.exe){".tools/sdk/dotnet.exe"}else{"dotnet"}
-& $sdk publish desktop -r win-x64 -c Release --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o release/app-0.2.2 -v:q
-$xml = '<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"><Fragment><ComponentGroup Id="Pages">'
-$i=0
-foreach($file in Get-ChildItem dist -File -Recurse){
- $relative=[IO.Path]::GetRelativePath((Resolve-Path dist).Path,$file.FullName)
- $target=if($relative.StartsWith('assets\')){'Assets'}else{'Web'}
- $path=Join-Path 'release/app-0.2.2/web' $relative
- if((Get-FileHash $path).Hash -ne (Get-FileHash $file.FullName).Hash){throw "Missing asset $relative"}
- $i++
- $xml+='<Component Id="Asset'+$i+'" Directory="'+$target+'" Guid="*"><File Source="'+$path+'" KeyPath="yes"/></Component>'
+cargo fmt --all -- --check
+cargo clippy --workspace --release --locked --all-targets -- -D warnings
+cargo test --workspace --release --locked
+cargo build --release --locked -p listven
+New-Item $folder -ItemType Directory -Force | Out-Null
+Copy-Item -LiteralPath 'target/release/listven.exe' -Destination "$folder/Listven.exe"
+node tests/verify-release.mjs "$folder/Listven.exe"
+if (Test-Path 'release/app-0.2.2/Listven.exe') {
+  node tests/migrate.mjs release/app-0.2.2/Listven.exe "$folder/Listven.exe"
 }
-$xml+='</ComponentGroup></Fragment></Wix>'
-Set-Content release/web.wxs $xml
-.tools/wix.exe build -arch x64 installer.wxs release/web.wxs -o release/Listven-0.2.2-x64.msi
-Get-FileHash release/Listven-0.2.2-x64.msi
+& $wix build -arch x64 installer.wxs -o "release/$base.msi"
+Compress-Archive -LiteralPath "$folder/Listven.exe" -DestinationPath "release/$base-portable.zip" -Force
+if (Test-Path 'release/Listven-0.2.2-x64.msi') { ./tests/installer.ps1 }
+$files = "$base.msi","$base-portable.zip","app-$version/Listven.exe"
+$files | ForEach-Object {
+  $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath "release/$_").Hash
+  "$hash  $_"
+} | Set-Content -Encoding ascii "release/$base-SHA256SUMS.txt"
+Get-Content "release/$base-SHA256SUMS.txt"

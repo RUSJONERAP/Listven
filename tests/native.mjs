@@ -3,10 +3,8 @@ import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-if (existsSync(".tools/sdk/dotnet.exe"))
-  process.env.DOTNET_ROOT = process.cwd() + "\\.tools\\sdk";
-const exe = "desktop/bin/Debug/net10.0-windows/Listven.exe";
+
+const exe = "target/release/listven.exe";
 const port = 19000 + Math.floor(Math.random() * 1000);
 const start = performance.now();
 const profile = process.env.LISTVEN_PROFILE || randomUUID();
@@ -40,6 +38,12 @@ try {
     key = (s) => page.keyboard.press(s),
     type = (s) => page.keyboard.insertText(s);
   await at(".list").waitFor({ timeout: 10000 });
+  if (process.env.SHELL_TEST) {
+    const { inspectShell } = await import("./shell.mjs");
+    await inspectShell(page, ctx, profile, process.env.LISTVEN_EXE || exe, app);
+    await browser.close();
+    process.exit(0);
+  }
   if (process.env.RESIZE) {
     const { resize } = await import("./resize.mjs");
     await resize(page);
@@ -266,10 +270,8 @@ try {
   if (process.env.CLOSE_TEST) {
     await page
       .evaluate(() =>
-        window.chrome.webview.postMessage({
-          id: 9876,
-          op: "testClose",
-          p: null,
+        window.__TAURI_INTERNALS__.invoke("dispatch", {
+          request: { op: "testClose" },
         }),
       )
       .catch(() => {});

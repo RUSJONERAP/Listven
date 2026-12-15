@@ -846,12 +846,15 @@ function group(m: Meta, today: number) {
 function Picture({ info }: { info: FileInfo }) {
   const [src, set] = useState("");
   useEffect(() => {
-    let live = true;
+    let live = true,
+      url = "";
     picture(info).then((x) => {
-      if (live) set(x);
+      if (live) set((url = x));
+      else URL.revokeObjectURL(x);
     });
     return () => {
       live = false;
+      if (url) URL.revokeObjectURL(url);
     };
   }, [info.hash]);
   return src ? <img src={src} alt={info.name} /> : null;
@@ -1346,7 +1349,7 @@ function Preferences() {
               </small>
             </div>
             <h4>
-              Listven 0.2.2 ·{" "}
+              Listven 0.3.0 ·{" "}
               {t("Локально, без синхронизации", "Local only, sync off")}
             </h4>
             <small>{state.root}</small>
@@ -1917,8 +1920,21 @@ document.addEventListener("keydown", (e) => {
   }
 });
 async function start() {
+  if (!quick) {
+    const legacy = await call<Record<string, string> | null>("legacy");
+    if (legacy) {
+      for (const [key, value] of Object.entries(legacy))
+        if (localStorage.getItem(key) === null)
+          localStorage.setItem(key, value);
+      side = localStorage.side !== "false";
+      fold = localStorage.fold === "true";
+      left = +localStorage.left || 214;
+      middle = +localStorage.middle || 298;
+    }
+  }
   await refresh();
   await recover();
+  if (!quick) await call("migrated");
   if (quick) await create();
   else
     await choose(list().find((x) => x.id === localStorage.active) ?? list()[0]);

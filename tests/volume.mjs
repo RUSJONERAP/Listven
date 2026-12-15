@@ -43,7 +43,7 @@ export async function volume(page) {
     Math.round(performance.now() - query),
   );
   await el("#search").fill("КонецТекста");
-  await el(".hit").first().waitFor();
+  await el(".tiptap .hit").filter({ hasText: "КонецТекста" }).first().waitFor();
   await page.reload();
   await el(".tiptap")
     .getByText("КонецТекста", { exact: true })

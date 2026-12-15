@@ -1,9 +1,10 @@
 {
   "name": "listven",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Listven Windows Notes",
   "scripts": {
-    "test": "npm run build && dotnet build desktop && dotnet run --project tests/Storage.csproj -c Release && node tests/native.mjs",
+    "test": "npm run build && cargo test --release --workspace && cargo build --release && node tests/verify-release.mjs target/release/listven.exe",
+    "tauri": "tauri",
     "build": "tsc --noEmit && vite build"
   },
   "keywords": [],
@@ -14,6 +15,7 @@
     "@radix-ui/react-presence": "^1.1.13",
     "@radix-ui/react-select": "^2.4.4",
     "@tanstack/react-virtual": "^3.15.0",
+    "@tauri-apps/api": "2.13.0",
     "@tiptap/core": "^3.35.2",
     "@tiptap/extension-highlight": "^3.35.2",
     "@tiptap/extension-list": "^3.35.2",
@@ -30,6 +32,7 @@
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
+    "@tauri-apps/cli": "2.13.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

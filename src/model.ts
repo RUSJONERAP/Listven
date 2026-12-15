@@ -75,33 +75,46 @@ export const matches = (m: Meta, f: Folder) => {
     if (f[k]) checks.push(!!m[k]);
   return f.any ? checks.some(Boolean) : checks.every(Boolean);
 };
-let seq = 0;
-const pending = new Map<
-  number,
-  { resolve: (v: any) => void; reject: (e: Error) => void }
->();
-const host = (window as any).chrome.webview;
-export function call<T = void>(op: string, p: unknown = null): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const id = ++seq;
-    pending.set(id, { resolve, reject });
-    host.postMessage({ id, op, p });
-  });
-}
-host.addEventListener("message", ({ data: d }: MessageEvent) => {
-  if (d.eventName) {
-    window.dispatchEvent(new CustomEvent("native", { detail: d }));
-    return;
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+const subscribed = listen("native", ({ payload }) =>
+  window.dispatchEvent(new CustomEvent("native", { detail: payload })),
+);
+export async function call<T = void>(
+  op: string,
+  p: unknown = null,
+): Promise<T> {
+  let timer = 0;
+  const operation = async () => {
+    await subscribed;
+    if (op === "put" && p instanceof ArrayBuffer) return invoke<T>("put", p);
+    if (op === "blob") return invoke<T>("blob", { hash: p });
+    return invoke<T>("dispatch", { request: p === null ? { op } : { op, p } });
+  };
+  try {
+    return await Promise.race([
+      operation(),
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(
+          () => reject(Error("Timeout / Время ожидания истекло (" + op + ")")),
+          ["dir", "copy", "restore", "export", "backup"].includes(op)
+            ? 600000
+            : 60000,
+        );
+      }),
+    ]);
+  } catch (e) {
+    throw e instanceof Error ? e : Error(String(e));
+  } finally {
+    clearTimeout(timer);
   }
-  const job = pending.get(d.id);
-  pending.delete(d.id);
-  if (d.error) job?.reject(Error(d.error));
-  else job?.resolve(d.result);
-});
+}
 export const isImage = (f: FileInfo) =>
   /^image\/(png|jpeg|gif|webp)$/.test(f.mime);
 export async function picture(f: FileInfo) {
-  return "data:" + f.mime + ";base64," + (await call<string>("blob", f.hash));
+  return URL.createObjectURL(
+    new Blob([await call<ArrayBuffer>("blob", f.hash)], { type: f.mime }),
+  );
 }
 const Attachment = Node.create({
   name: "attachment",
@@ -123,11 +136,16 @@ const Attachment = Node.create({
     return ({ node, getPos, editor }) => {
       const dom = document.createElement("figure"),
         f = node.attrs as FileInfo;
+      let live = true,
+        url = "";
       if (isImage(f)) {
         const img = document.createElement("img");
         img.alt = f.name;
         dom.append(img);
-        picture(f).then((src) => (img.src = src));
+        picture(f).then((src) => {
+          if (live) img.src = url = src;
+          else URL.revokeObjectURL(src);
+        });
       } else
         dom.textContent =
           "📎 " + f.name + " · " + Math.ceil(f.size / 1024) + " KB";
@@ -138,7 +156,13 @@ const Attachment = Node.create({
           window.dispatchEvent(new CustomEvent("attachment", { detail: f }));
         }
       };
-      return { dom };
+      return {
+        dom,
+        destroy() {
+          live = false;
+          if (url) URL.revokeObjectURL(url);
+        },
+      };
     };
   },
 });

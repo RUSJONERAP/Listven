@@ -258,12 +258,7 @@ export async function attach(files: File[]) {
   try {
     const blocks = [];
     for (const file of files) {
-      const data = await new Promise<string>((resolve, reject) => {
-        const r = new FileReader();
-        r.onerror = () => reject(r.error);
-        r.onload = () => resolve(String(r.result).split(",")[1]);
-        r.readAsDataURL(file);
-      });
+      const data = await file.arrayBuffer();
       const attrs: FileInfo = {
         hash: await call<string>("put", data),
         name: file.name,

@@ -51,6 +51,8 @@
 
 ## Установка и данные
 
+В этой ветке готовится **0.3.0 на Rust и Tauri 2**. Ссылки выше ведут на опубликованную 0.2.2. Для перехода и возврата к предыдущей версии см. [перенос профиля](docs/MIGRATION.md).
+
 [Версия 0.2.2](https://github.com/RUSJONERAP/Listven/releases/tag/v0.2.2) доступна в виде MSI и ZIP. Для запуска из ZIP распакуйте всю папку и откройте `Listven.exe`. Оставьте каталог `web` рядом с программой. Нужен **Microsoft Edge WebView2 Runtime**. Среда .NET включена. Сборка пока без цифровой подписи.
 
 Заметки, вложения и история хранятся на компьютере в `%LOCALAPPDATA%\Listven`. Обе версии используют один профиль. Регистрация не требуется. Удалённые заметки доступны в корзине 30 дней.
@@ -58,23 +60,24 @@
 > [!TIP]
 > Перед обновлением создайте резервную копию через **Настройки → Данные → Создать копию**. Для переноса на другой компьютер используйте эту копию. Данные и резервные копии не зашифрованы.
 
-## Разработка
+## Разработка 0.3.0
 
-Интерфейс написан на React и TypeScript. Редактор работает на Tiptap, оболочка Windows — на .NET 10 и WebView2. За хранение и полнотекстовый поиск отвечает SQLite с FTS5.
+Интерфейс написан на React и TypeScript. Редактор работает на Tiptap, оболочка Windows — на Rust, Tauri 2 и WebView2. За хранение и полнотекстовый поиск отвечает SQLite с FTS5.
 
 <details>
 <summary><strong>Сборка из исходников и тесты</strong></summary>
 
-Нужны Windows x64, Node.js 24, .NET SDK 10, WebView2 Runtime и PowerShell 7.4+.
+Нужны Windows x64, Node.js 24, Rust stable MSVC, инструменты C++ MSVC, Windows SDK, WebView2 Runtime и PowerShell 7.4+. WiX нужен только для MSI.
 
 ```powershell
 npm.cmd ci
 npm.cmd run build
-dotnet run --project desktop
+cargo build --release --locked
+.\target\release\listven.exe --test ([guid]::NewGuid().ToString())
 ```
 
 Команда `npm.cmd test` выполняет сборку и тесты. Для создания MSI запустите `./build.ps1`. Полная процедура описана в [руководстве](docs/GUIDE.md#для-разработчика).
 
 </details>
 
-[Архитектура](docs/PLAN.md) · [Проверки и ограничения](docs/PROGRESS.md) · [История изменений](CHANGELOG.md)
+[Архитектура](docs/ARCHITECTURE.md) · [Замеры](docs/PERFORMANCE.md) · [Проверки и ограничения](docs/PROGRESS.md) · [История изменений](CHANGELOG.md)
