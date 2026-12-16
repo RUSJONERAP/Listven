@@ -228,7 +228,7 @@ figure:hover {
   content: "";
   position: absolute;
   inset: 3px auto 3px 3px;
-  width: calc(50% - 3px);
+  width: calc((100% - 6px) / 3);
   z-index: -1;
   background: var(--bg);
   border-radius: 8px;
@@ -238,10 +238,15 @@ figure:hover {
   transition: translate 220ms var(--lift);
 }
 .segments:has(button:last-child[aria-pressed="true"]):before {
+  translate: 200%;
+}
+.segments:has(button:nth-child(2)[aria-pressed="true"]):before {
   translate: 100%;
 }
 .modal .segments button {
   flex: 1;
+  min-width: 0;
+  padding-inline: 2px;
   background: none;
   color: var(--sub);
   font-size: 13px;
@@ -763,4 +768,60 @@ figure:hover {
   inset: -5px 8px auto;
   height: 1px;
   background: var(--line);
+}
+.mcp small {
+  line-height: 1.45;
+  color: var(--sub);
+}
+.mcp .line button {
+  gap: 7px;
+}
+.mcp .line button svg {
+  width: 15px;
+}
+.mcp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 40px 24px;
+  gap: 12px;
+}
+.mcp-empty svg {
+  width: 38px;
+  height: 38px;
+  color: var(--gold);
+  stroke-width: 1.6;
+}
+.mcp-empty strong {
+  font-size: 16px;
+}
+.modal.ask.mcp-preview {
+  width: min(460px, 93vw);
+}
+.mcp-preview p {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 48vh;
+  user-select: text;
+  background: var(--rail);
+  border-radius: 10px;
+  padding: 12px;
+  color: var(--text);
+  unicode-bidi: plaintext;
+}
+.mcp [role="alert"] {
+  color: #cc4940;
+}
+
+.mcp textarea {
+  font: 12px monospace;
+  width: 100%;
+  height: 90px;
+  padding: 8px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
 }

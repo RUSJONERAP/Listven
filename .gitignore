@@ -22,3 +22,7 @@ docs/data-*.png
 
 target/
 src-tauri/gen/
+
+# Local MCP keys
+mcp.json
+.mcp.json

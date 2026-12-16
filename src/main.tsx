@@ -1,3 +1,6 @@
+import { McpSettings } from "./McpSettings";
+import { handleMcp, cancelMcp } from "./mcp";
+import { Cable } from "lucide-react";
 import { Editor } from "@tiptap/core";
 import { Ask, ask, asking } from "./Ask";
 import "./style.css";
@@ -1154,7 +1157,7 @@ function change<K extends keyof typeof prefs>(k: K, value: (typeof prefs)[K]) {
   settingsQueue = write.catch(fail);
 }
 function Preferences() {
-  const [backup, setBackup] = useState(false);
+  const [tab, setTab] = useState("general");
   const [size, setSize] = useState(prefs.size);
   return (
     <>
@@ -1163,17 +1166,26 @@ function Preferences() {
         role="group"
         aria-label={t("Настройки", "Settings")}
       >
-        <button aria-pressed={!backup} onClick={() => setBackup(false)}>
+        <button
+          aria-pressed={tab === "general"}
+          onClick={() => setTab("general")}
+        >
           <SlidersHorizontal />
           {t("Основные", "General")}
         </button>
-        <button aria-pressed={backup} onClick={() => setBackup(true)}>
+        <button aria-pressed={tab === "mcp"} onClick={() => setTab("mcp")}>
+          <Cable />
+          MCP
+        </button>
+        <button aria-pressed={tab === "data"} onClick={() => setTab("data")}>
           <Archive />
           {t("Данные", "Data")}
         </button>
       </div>
-      <div className="settings-page" key={String(backup)}>
-        {!backup ? (
+      <div className="settings-page" key={tab}>
+        {tab === "mcp" ? (
+          <McpSettings />
+        ) : tab === "general" ? (
           <>
             <div className="setting-group">
               <label>
@@ -1349,7 +1361,7 @@ function Preferences() {
               </small>
             </div>
             <h4>
-              Listven 0.3.0 ·{" "}
+              Listven 0.4.0 ·{" "}
               {t("Локально, без синхронизации", "Local only, sync off")}
             </h4>
             <small>{state.root}</small>
@@ -1796,6 +1808,17 @@ async function close(open = false) {
 }
 window.addEventListener("native", ((e: CustomEvent) => {
   const d = e.detail;
+  if (!quick && d.eventName === "mcpCancel") cancelMcp(d.id);
+  if (!quick && d.eventName === "mcp")
+    void handleMcp(d, {
+      busy: () => busy || !!uploading,
+      locked,
+      changed: (m, doc) => {
+        if (active === m.id) show(m, doc);
+        if (q) search(q);
+        render();
+      },
+    });
   if (d.eventName === "flush") void close();
   if (d.eventName === "error") fail(d.message);
   if (d.eventName === "maintenance") {

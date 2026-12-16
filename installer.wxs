@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Listven" Manufacturer="Listven" Version="0.3.0" Scope="perUser" UpgradeCode="1e598b29-65e1-48b1-9aaa-67cd1d2792df" InstallerVersion="500">
+  <Package Name="Listven" Manufacturer="Listven" Version="0.4.0" Scope="perUser" UpgradeCode="1e598b29-65e1-48b1-9aaa-67cd1d2792df" InstallerVersion="500">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Listven is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
     <Icon Id="ListvenIcon" SourceFile="src-tauri\icons\Listven.ico"/>
@@ -8,8 +8,11 @@
       <Directory Id="Programs" Name="Programs">
         <Directory Id="INSTALL" Name="Listven">
           <Component Id="Application" Guid="166617af-e33d-4a0e-93fc-d8cb16b47c23">
-            <File Id="ListvenExe" Source="release\app-0.3.0\Listven.exe" KeyPath="yes"/>
+            <File Id="ListvenExe" Source="release\app-0.4.0\Listven.exe" KeyPath="yes"/>
             <RemoveFile Id="StartupLink" Directory="StartupFolder" Name="Listven.lnk" On="uninstall"/>
+          </Component>
+          <Component Id="Mcp" Guid="*">
+            <File Id="McpExe" Source="release\app-0.4.0\listven-mcp.exe" KeyPath="yes"/>
           </Component>
         </Directory>
       </Directory>
@@ -22,6 +25,7 @@
     </StandardDirectory>
     <Feature Id="Product">
       <ComponentRef Id="Application"/>
+      <ComponentRef Id="Mcp"/>
       <ComponentRef Id="Shortcut"/>
     </Feature>
   </Package>

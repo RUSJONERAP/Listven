@@ -38,6 +38,13 @@ try {
     key = (s) => page.keyboard.press(s),
     type = (s) => page.keyboard.insertText(s);
   await at(".list").waitFor({ timeout: 10000 });
+  if (process.env.MCP_TEST) {
+    const { inspectMcp } = await import("./mcp.mjs");
+    await inspectMcp(page);
+    await browser.close();
+    app.kill();
+    process.exit(0);
+  }
   if (process.env.SHELL_TEST) {
     const { inspectShell } = await import("./shell.mjs");
     await inspectShell(page, ctx, profile, process.env.LISTVEN_EXE || exe, app);

@@ -1,6 +1,6 @@
 {
   "name": "listven",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Listven Windows Notes",
   "scripts": {
     "test": "npm run build && cargo test --release --workspace && cargo build --release && node tests/verify-release.mjs target/release/listven.exe",

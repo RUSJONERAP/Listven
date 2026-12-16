@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { t } from "./model";
 
 type Request = {
+  requestId?: string;
   title: string;
   accept: string;
   detail?: string;
@@ -10,18 +11,24 @@ type Request = {
   validate?: (s: string) => boolean;
   danger?: boolean;
 };
+let requestId: string | undefined;
+export function cancelQuestion(id: string) {
+  if (requestId === id) answer(null);
+}
 let show: (request: Request | null) => void;
 let finish: ((s: string | null) => void) | undefined;
 export const asking = () => !!finish;
 export function ask(request: Request) {
   if (finish) return Promise.resolve(null);
   return new Promise<string | null>((resolve) => {
+    requestId = request.requestId;
     finish = resolve;
     show(request);
   });
 }
 function answer(value: string | null) {
   const resolve = finish;
+  requestId = undefined;
   finish = undefined;
   show(null);
   resolve?.(value);
@@ -43,7 +50,7 @@ export function Ask() {
         <Modal.Portal>
           <Modal.Overlay className="shade ask-shade" />
           <Modal.Content
-            className="modal ask"
+            className={item.requestId ? "modal ask mcp-preview" : "modal ask"}
             aria-describedby={item.detail ? "question-detail" : undefined}
             onOpenAutoFocus={(e) => {
               const field =

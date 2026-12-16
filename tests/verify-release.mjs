@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
-const exe = process.argv[2] || "release/app-0.3.0/Listven.exe";
+const exe = process.argv[2] || "release/app-0.4.0/Listven.exe";
 async function run(options) {
   const child = spawnSync(process.execPath, ["tests/native.mjs"], {
     stdio: "inherit",
@@ -17,6 +17,7 @@ for (const mode of ["CLOSE_TEST", "CRASH_TEST"]) {
   await run({ LISTVEN_PROFILE, [mode]: "1" });
   await run({ LISTVEN_PROFILE, VERIFY_RECOVERY: "1" });
 }
+await run({ MCP_TEST: "1" });
 await run({ FILES: "1" });
 await run({ SHELL_TEST: "1" });
 await run({ RESIZE: "1" });

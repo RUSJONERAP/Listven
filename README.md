@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RUSJONERAP/Listven/releases/download/v0.2.2/Listven-0.2.2-x64.msi"><strong>Скачать для Windows x64</strong></a>
+  <a href="https://github.com/RUSJONERAP/Listven/releases/download/v0.4.0/Listven-0.4.0-x64.msi"><strong>Скачать для Windows x64</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/RUSJONERAP/Listven/releases/download/v0.2.2/Listven-0.2.2-x64-portable.zip">Версия без установки</a>
+  <a href="https://github.com/RUSJONERAP/Listven/releases/download/v0.4.0/Listven-0.4.0-x64-portable.zip">Версия без установки</a>
   &nbsp; · &nbsp;
   <a href="docs/GUIDE.md">Руководство</a>
   &nbsp; · &nbsp;
@@ -51,16 +51,20 @@
 
 ## Установка и данные
 
-Основной прототип в ветке `main` — **Listven 0.3.0 на Rust и Tauri 2**. Ссылки выше ведут на опубликованную 0.2.2. Для перехода и возврата к предыдущей версии см. [перенос профиля](docs/MIGRATION.md).
+**[Listven 0.4.0](https://github.com/RUSJONERAP/Listven/releases/tag/v0.4.0)** работает на Windows x64 с Microsoft Edge WebView2 Runtime. Закройте Listven перед обновлением MSI. Для запуска без установки распакуйте ZIP и оставьте оба EXE в одной папке. Откройте `Listven.exe`. Сборка без цифровой подписи. [Перенос и откат](docs/MIGRATION.md).
 
-[Версия 0.2.2](https://github.com/RUSJONERAP/Listven/releases/tag/v0.2.2) доступна в виде MSI и ZIP. Для запуска из ZIP распакуйте всю папку и откройте `Listven.exe`. Оставьте каталог `web` рядом с программой. Нужен **Microsoft Edge WebView2 Runtime**. Среда .NET включена. Сборка пока без цифровой подписи.
+## Подключение ИИ
+
+В **Настройки → MCP** можно разрешить Codex и другим локальным клиентам находить, читать и создавать заметки. Для каждой правки существующей записи Listven показывает предложение и ждёт подтверждения. Подключение выключено по умолчанию. [Настройка и разрешения](docs/MCP.md).
+
+<p align="center"><img src="docs/mcp-settings.png" width="75%" alt="Разрешения MCP в Listven"></p>
 
 Заметки, вложения и история хранятся на компьютере в `%LOCALAPPDATA%\Listven`. Обе версии используют один профиль. Регистрация не требуется. Удалённые заметки доступны в корзине 30 дней.
 
 > [!TIP]
 > Перед обновлением создайте резервную копию через **Настройки → Данные → Создать копию**. Для переноса на другой компьютер используйте эту копию. Данные и резервные копии не зашифрованы.
 
-## Разработка 0.3.0
+## Разработка 0.4.0
 
 Интерфейс написан на React и TypeScript. Редактор работает на Tiptap, оболочка Windows — на Rust, Tauri 2 и WebView2. За хранение и полнотекстовый поиск отвечает SQLite с FTS5.
 

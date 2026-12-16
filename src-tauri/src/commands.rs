@@ -6,6 +6,10 @@ use tauri::ipc::{InvokeBody, Request, Response};
 #[derive(Deserialize)]
 #[serde(tag = "op", content = "p", rename_all = "camelCase")]
 pub enum Op {
+    McpStatus,
+    McpAccess(mcp::Access),
+    McpCredentials,
+    McpFinish(mcp::Completion),
     Legacy,
     Migrated,
     Init,
@@ -95,6 +99,10 @@ fn handle(w: WebviewWindow, op: Op) -> Result<Value> {
         )
     }
     match op {
+        Op::McpStatus => return mcp::status(app),
+        Op::McpAccess(a) => return mcp::configure(app, a),
+        Op::McpCredentials => return mcp::credentials(app),
+        Op::McpFinish(c) => mcp::complete(app, c)?,
         Op::Legacy => return windows::legacy(app, &s.root),
         Op::Migrated => {
             let path = s.root.join(".tauri-v1");
@@ -156,6 +164,9 @@ fn handle(w: WebviewWindow, op: Op) -> Result<Value> {
                 s.quick_ready.store(true, SeqCst)
             } else if !s.ready.swap(true, SeqCst) {
                 let prefs = s.store()?.prefs()?;
+                if let Err(e) = mcp::start(app) {
+                    report(app, e);
+                }
                 maintenance(app.clone());
                 if let Err(e) = configure(app, &prefs, true) {
                     report(app, e);

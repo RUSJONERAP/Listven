@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod commands;
 mod files;
+mod mcp;
 mod windows;
 use anyhow::{Result, anyhow, ensure};
 use listven_core::{Store, count, now};
@@ -272,6 +273,7 @@ fn run() -> Result<()> {
                 })
                 .build(),
         )
+        .manage(Mutex::new(mcp::Hub::default()))
         .manage(State {
             root,
             db: Mutex::new(db),
