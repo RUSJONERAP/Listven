@@ -156,3 +156,36 @@ fn safety_snapshot_includes_uncheckpointed_wal() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn quick_tags_and_parallel_backup() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let mut store = Store::open(root.path())?;
+    let id = Uuid::new_v4();
+    let a = note(id, "", "before");
+    let mut b = note(Uuid::new_v4(), "", "second");
+    b.m["tags"] = json!(["другой", "заметки"]);
+    let rev_a = rev(&a).to_owned();
+    store.save(&[a, b], None)?;
+    let quick = store.quick_init()?;
+    assert_eq!(quick["tags"], json!(["заметки", "другой"]));
+    assert!(quick.get("notes").is_none());
+    let path = root.path().to_owned();
+    let job = std::thread::spawn(move || Store::background_backup(&path));
+    let changed = note(id, &rev_a, "after");
+    store.save(&[changed], None)?;
+    job.join().unwrap()?;
+    assert!(store.last()? > 0);
+    assert!(store.search("before")?.is_empty());
+    assert_eq!(store.search("after")?, [id.to_string()]);
+    let file = store.folder()?.read_dir()?.next().unwrap()?.path();
+    let restored = tempfile::tempdir()?;
+    let mut copy = Store::open(restored.path())?;
+    copy.restore(&file)?;
+    let body = copy.get(id)?.unwrap();
+    for word in ["before", "after"] {
+        assert_eq!(copy.search(word)?.len(), usize::from(body.contains(word)));
+    }
+    assert_eq!(copy.search("second")?.len(), 1);
+    Ok(())
+}

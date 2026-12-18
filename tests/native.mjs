@@ -276,11 +276,18 @@ try {
   assert.equal(await at(".error").count(), 0);
   if (process.env.CLOSE_TEST) {
     await page
-      .evaluate(() =>
-        window.__TAURI_INTERNALS__.invoke("dispatch", {
+      .evaluate(() => {
+        // The archived 0.2.2 fixture predates the typed Tauri bridge.
+        if (location.origin === "https://listven.invalid")
+          return window.chrome.webview.postMessage({
+            id: -1,
+            op: "testClose",
+            p: null,
+          });
+        return window.__TAURI_INTERNALS__.invoke("dispatch", {
           request: { op: "testClose" },
-        }),
-      )
+        });
+      })
       .catch(() => {});
     await Promise.race([
       new Promise((r) => {

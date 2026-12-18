@@ -9,10 +9,6 @@ import { TaskList, TaskItem } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
 import Highlight from "@tiptap/extension-highlight";
 import DOMPurify from "dompurify";
-import { marked } from "marked";
-import Turndown from "turndown";
-// @ts-expect-error plugin has no type declarations
-import { gfm } from "turndown-plugin-gfm";
 export type { Doc };
 export type FileInfo = {
   name: string;
@@ -248,15 +244,61 @@ export function describe(doc: Doc, old?: Meta) {
     tasks,
     unfinished,
     tags: [
-      ...new Set(Array.from(body.matchAll(tagRE), (x) => x[2].toLowerCase())),
+      ...new Set(
+        body.includes("#")
+          ? Array.from(body.matchAll(tagRE), (x) => x[2].toLowerCase())
+          : [],
+      ),
     ],
   };
   return { m, doc, body, baseRev: old?.rev ?? "", checkpoint: false };
 }
 type Update = ReturnType<typeof describe>;
-export const notes = new Map<string, Meta>();
+// A single source of invalidation for editor, import, MCP and native refresh.
+class NoteMap extends Map<string, Meta> {
+  version = 0;
+  navigation = 0;
+  lastId = "";
+  override set(id: string, m: Meta) {
+    const old = this.get(id);
+    this.version++;
+    this.lastId = id;
+    if (
+      !old ||
+      old.deleted !== m.deleted ||
+      old.tasks !== m.tasks ||
+      old.unfinished !== m.unfinished ||
+      old.pin !== m.pin ||
+      !!old.files !== !!m.files ||
+      old.tags.length !== m.tags.length ||
+      old.tags.some((x, i) => x !== m.tags[i])
+    )
+      this.navigation++;
+    return super.set(id, m);
+  }
+  override delete(id: string) {
+    this.version++;
+    this.navigation++;
+    this.lastId = "";
+    return super.delete(id);
+  }
+  override clear() {
+    this.version++;
+    this.navigation++;
+    this.lastId = "";
+    super.clear();
+  }
+}
+export const notes = new NoteMap();
+export let quickTags: string[] = [];
 export const state = { root: "", dir: "", last: 0, folders: [] as Folder[] };
 export async function refresh() {
+  if (quick) {
+    const data = await call<{ prefs: typeof prefs; tags: string[] }>("init");
+    Object.assign(prefs, data.prefs);
+    quickTags = data.tags;
+    return;
+  }
   const d = await call<{
     notes: string[];
     prefs: typeof prefs;
@@ -400,6 +442,9 @@ function fromMarkdown(html: string) {
 }
 export async function importFiles(files: File[]) {
   const batch: Update[] = [];
+  const markdown = files.some((f) => !/\.txt$/i.test(f.name))
+    ? await import("marked")
+    : null;
   for (const f of files) {
     const s = await f.text();
     const d: Doc = /\.txt$/i.test(f.name)
@@ -410,7 +455,7 @@ export async function importFiles(files: File[]) {
             content: line ? [{ type: "text", text: line }] : [],
           })),
         }
-      : fromMarkdown(await marked(s));
+      : fromMarkdown(await markdown!.marked(s));
     batch.push(describe(d));
   }
   if (batch.length) await call("save", batch);
@@ -419,6 +464,11 @@ export async function importFiles(files: File[]) {
 }
 export async function exportFiles(items: Meta[]) {
   await flush();
+  const [{ default: Turndown }, { gfm }] = await Promise.all([
+    import("turndown"),
+    // @ts-expect-error plugin has no type declarations
+    import("turndown-plugin-gfm"),
+  ]);
   const service = new Turndown({
     headingStyle: "atx",
     codeBlockStyle: "fenced",

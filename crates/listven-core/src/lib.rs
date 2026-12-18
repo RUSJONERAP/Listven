@@ -62,7 +62,7 @@ struct Meta {
     deleted: i64,
 }
 fn meta(m: &Value, doc: &Value) -> Result<Meta> {
-    let item: Meta = serde_json::from_value(m.clone())?;
+    let item: Meta = Meta::deserialize(m)?;
     if item.v != 1
         || item.updated < 0
         || item.deleted < 0
@@ -114,8 +114,11 @@ fn save(c: &Connection, d: &Draft) -> Result<()> {
         stamp = now();
     }
     c.prepare_cached("INSERT INTO notes VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO UPDATE SET rev=excluded.rev,meta=excluded.meta,doc=excluded.doc,body=excluded.body,stamp=excluded.stamp")?.execute(params![id,rev,d.m.to_string(),doc,d.body,stamp])?;
-    c.prepare_cached("DELETE FROM search WHERE id=?1")?
-        .execute([&id])?;
+    // FTS5 id is UNINDEXED. A new UUID has no previous row to remove.
+    if !old.is_empty() {
+        c.prepare_cached("DELETE FROM search WHERE id=?1")?
+            .execute([&id])?;
+    }
     c.prepare_cached("INSERT INTO search VALUES(?1,?2,?3,?4,?5)")?
         .execute(params![id, m.title, d.body, m.tags.join(" "), m.files])?;
     Ok(())
@@ -163,9 +166,30 @@ impl Store {
         Ok(serde_json::from_str(&self.setting("prefs")?)?)
     }
     pub fn init(&self) -> Result<Value> {
-        Ok(
-            json!({"notes": rows(&self.db,"SELECT meta FROM notes",[])?, "prefs":self.prefs()?, "folders":self.setting("folders")?, "root":self.root, "dir":self.folder()?,"last":self.last()?}),
-        )
+        let mut result = json!({"prefs":self.prefs()?, "folders":self.setting("folders")?, "root":self.root, "dir":self.folder()?,"last":self.last()?});
+        result["notes"] = Value::Array(
+            rows(&self.db, "SELECT meta FROM notes", [])?
+                .into_iter()
+                .map(Value::String)
+                .collect(),
+        );
+        Ok(result)
+    }
+    pub fn quick_init(&self) -> Result<Value> {
+        // Keep the first occurrence order used by tag completion in the editor.
+        let mut stmt = self.db.prepare_cached(
+            "SELECT j.value FROM notes AS n, json_each(n.meta,'$.tags') AS j ORDER BY n.rowid",
+        )?;
+        let mut seen = std::collections::HashSet::new();
+        let mut tags = Vec::new();
+        for row in stmt.query_map([], |row| row.get::<_, String>(0))? {
+            let tag = row?;
+            if !seen.contains(&tag) {
+                seen.insert(tag.clone());
+                tags.push(tag);
+            }
+        }
+        Ok(json!({"prefs":self.prefs()?, "tags":tags}))
     }
     pub fn get(&self, id: Uuid) -> Result<Option<String>> {
         Ok(self

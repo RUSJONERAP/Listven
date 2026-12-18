@@ -110,10 +110,19 @@ fn handle(w: WebviewWindow, op: Op) -> Result<Value> {
                 std::fs::write(path, b"0.3.0")?;
             }
         }
+        Op::Init if small => return Ok(s.store()?.quick_init()?),
         Op::Init => return Ok(s.store()?.init()?),
         Op::Get(id) => return Ok(json!(s.store()?.get(id)?)),
         Op::History(id) => return Ok(json!(s.store()?.history(id)?)),
-        Op::Search(q) => return Ok(json!(s.store()?.search(&q)?)),
+        Op::Search(q) => {
+            return Ok(Value::Array(
+                s.store()?
+                    .search(&q)?
+                    .into_iter()
+                    .map(Value::String)
+                    .collect(),
+            ));
+        }
         Op::Save(batch) => s.store()?.save(&batch, None)?,
         Op::Retag { batch, folders } => s.store()?.save(&batch, Some(&folders))?,
         Op::Folders(f) => s.store()?.set("folders", &serde_json::to_string(&f)?)?,
@@ -133,12 +142,13 @@ fn handle(w: WebviewWindow, op: Op) -> Result<Value> {
             s.store()?.set("prefs", &p.to_string())?;
         }
         Op::Backup => {
-            let db = s.store()?;
-            db.backup()?;
-            return Ok(json!(db.last()?));
+            let _snapshot = s.snapshot_lock()?;
+            Store::background_backup(&s.root)?;
+            return Ok(json!(s.store()?.last()?));
         }
         Op::Dir => {
             if let Some(dir) = files::directory(app, &s, "Snapshots")? {
+                let _snapshot = s.snapshot_lock()?;
                 s.store()?.set("dir", &dir.to_string_lossy())?;
             }
             return Ok(json!(s.store()?.folder()?));
@@ -150,6 +160,7 @@ fn handle(w: WebviewWindow, op: Op) -> Result<Value> {
                 "Close Quick Note / Закройте быструю заметку"
             );
             if let Some(path) = files::pick(app, &s)? {
+                let _snapshot = s.snapshot_lock()?;
                 s.store()?.restore(&path)?;
                 return Ok(json!(true));
             }

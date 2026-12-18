@@ -148,16 +148,32 @@ function popupHeight(items: Action[]) {
 }
 
 let menu: { x: number; y: number; items: Action[] } | null = null;
-let searchTimer = 0;
-const date = (n: number, full = false) =>
-  new Date(n).toLocaleString(
-    t("ru-RU", "en-US"),
-    full
-      ? { dateStyle: "long", timeStyle: "short" }
-      : new Date(n).toDateString() === new Date().toDateString()
-        ? { timeStyle: "short" }
-        : { dateStyle: "short" },
-  );
+let searchTimer = 0,
+  searchGeneration = 0;
+let searching: Promise<string[]> | undefined;
+const formats = new Map<string, Intl.DateTimeFormat>();
+function date(n: number, full = false) {
+  const d = new Date(n);
+  const style = full
+    ? "full"
+    : d.toDateString() === new Date().toDateString()
+      ? "time"
+      : "day";
+  const key = prefs.lang + style;
+  if (!formats.has(key))
+    formats.set(
+      key,
+      new Intl.DateTimeFormat(
+        t("ru-RU", "en-US"),
+        full
+          ? { dateStyle: "long", timeStyle: "short" }
+          : style === "time"
+            ? { timeStyle: "short" }
+            : { dateStyle: "short" },
+      ),
+    );
+  return formats.get(key)!.format(d);
+}
 const current = () => notes.get(active);
 const chosen = () => selected.map((i) => notes.get(i)!).filter(Boolean);
 const all = () => [...notes.values()];
@@ -168,9 +184,57 @@ const label = () =>
       tags.map((x) => "#" + x).join(" ") ||
       t("Все заметки", "All Notes");
 const title = (m: Meta) => m.title || m.files || t("Новая заметка", "New Note");
-function list() {
+// Keep only the current view. Date-based folders depend on the clock.
+let viewCache:
+  | {
+      version: number;
+      tags: string[];
+      trash: boolean;
+      fold: boolean;
+      hits: string[] | null;
+      f?: Filter;
+      rows: Meta[];
+      layout: object;
+    }
+  | undefined;
+function noteView() {
   const f = state.folders.find((f) => f.id === folder);
-  return (
+  const prev = viewCache;
+  if (
+    prev &&
+    prev.f === f &&
+    !f?.created &&
+    !f?.updated &&
+    prev.hits === hits &&
+    prev.tags === tags &&
+    prev.trash === trash &&
+    prev.fold === fold
+  ) {
+    if (prev.version === notes.version) return prev;
+    // Subsequent keystrokes on the newest note cannot reorder the list.
+    const first = prev.rows[0],
+      next = notes.get(notes.lastId);
+    if (
+      prev.version + 1 === notes.version &&
+      first &&
+      next &&
+      first.id === next.id &&
+      !trash &&
+      !hits &&
+      !tags.length &&
+      !f &&
+      !next.deleted &&
+      first.pin === next.pin &&
+      next.updated >= first.updated &&
+      new Date(first.updated).toDateString() ===
+        new Date(next.updated).toDateString()
+    ) {
+      const rows = prev.rows.slice();
+      rows[0] = next;
+      return (viewCache = { ...prev, version: notes.version, rows });
+    }
+  }
+  const rows = (
     hits
       ? hits.map((id) => notes.get(id)!).filter(Boolean)
       : all().sort((a, b) =>
@@ -185,7 +249,18 @@ function list() {
       (!f || matches(m, f)) &&
       (!fold || !m.pin || trash || hits),
   );
+  return (viewCache = {
+    version: notes.version,
+    tags,
+    trash,
+    fold,
+    hits,
+    f,
+    rows,
+    layout: {},
+  });
 }
+const list = () => noteView().rows;
 function render() {
   document.documentElement.dataset.theme = prefs.theme;
   document.documentElement.lang = prefs.lang;
@@ -230,6 +305,7 @@ function reset() {
   trash = false;
   hits = null;
   q = "";
+  searchGeneration++;
   find = null;
   clearTimeout(searchTimer);
 }
@@ -247,7 +323,7 @@ function show(m?: Meta, doc?: Doc, focus = false) {
   } else editor?.destroy();
   render();
 }
-async function choose(m?: Meta, focus = false) {
+async function choose(m?: Meta, focus = false, stillCurrent = () => true) {
   if (
     m &&
     m.id === active &&
@@ -260,7 +336,8 @@ async function choose(m?: Meta, focus = false) {
     highlight(find ?? q);
     return;
   }
-  show(m, m ? await read(m.id) : undefined, focus);
+  const doc = m ? await read(m.id) : undefined;
+  if (stillCurrent()) show(m, doc, focus);
 }
 function filter(deleted = false, tagList: string[] = [], f = "") {
   return locked(async () => {
@@ -299,22 +376,40 @@ function create() {
   });
 }
 function search(s: string) {
+  const generation = ++searchGeneration;
+  const currentQuery = () => generation === searchGeneration;
+  const term = s.trim();
+  const pasted = term.length >= 3 && s.length - q.length >= 3;
   q = s;
   clearTimeout(searchTimer);
   render();
-  searchTimer = window.setTimeout(async () => {
-    await flush();
-    const result = s.trim() ? await call<string[]>("search", s) : null;
-    while ((busy || uploading) && q === s)
-      await new Promise((r) => setTimeout(r, 25));
-    if (q !== s) return;
-    await locked(async () => {
-      if (q !== s) return;
-      hits = result;
-      await choose(list()[0]);
-      highlight(q);
-    });
-  }, 120);
+  searchTimer = window.setTimeout(
+    async () => {
+      // Do not queue obsolete prefixes behind a busy FTS or a pending save.
+      if (searching) await searching.catch(() => undefined);
+      if (!currentQuery()) return;
+      await flush();
+      if (!currentQuery()) return;
+      let result: string[] | null = null;
+      if (term) {
+        searching = call<string[]>("search", s);
+        try {
+          result = await searching;
+        } finally {
+          searching = undefined;
+        }
+      }
+      while ((busy || uploading) && currentQuery())
+        await new Promise((r) => setTimeout(r, 25));
+      if (!currentQuery()) return;
+      await locked(async () => {
+        if (!currentQuery()) return;
+        hits = result;
+        await choose(list()[0], false, currentQuery);
+      });
+    },
+    !term || pasted ? 0 : term.length >= 3 ? 85 : 120,
+  );
 }
 async function edit(
   items: Meta[],
@@ -644,7 +739,15 @@ function Button({
     </button>
   );
 }
-function Nav() {
+const Nav = React.memo(function Nav(_props: {
+  version: number;
+  folders: Filter[];
+  tags: string[];
+  folder: string;
+  lang: string;
+  trash: boolean;
+  clock?: number;
+}) {
   const alive = all().filter((m) => !m.deleted),
     available = [...new Set(alive.flatMap((m) => m.tags))].sort();
   return (
@@ -788,7 +891,7 @@ function Nav() {
       </footer>
     </aside>
   );
-}
+});
 function toggle() {
   if (drawer) {
     drawer = false;
@@ -870,48 +973,55 @@ function mark(s: string) {
         .split(new RegExp("(" + words.join("|") + ")", "ig"))
         .map((x, i) => (i % 2 ? <mark key={i}>{x}</mark> : x));
 }
-function Rows({ rows }: { rows: Meta[] }) {
-  const ref = useRef<HTMLDivElement>(null),
-    items: (Meta | string)[] = [];
+function Rows({ rows, layout }: { rows: Meta[]; layout: object }) {
+  const ref = useRef<HTMLDivElement>(null);
   const pinned = t("Закреплённые", "Pinned");
-  if (
-    fold &&
-    !trash &&
-    !hits &&
-    all().some(
-      (m) =>
-        m.pin &&
-        !m.deleted &&
-        tags.every((x) => m.tags.includes(x)) &&
-        (!folder ||
-          matches(
-            m,
-            state.folders.find((f) => f.id === folder)!,
-          )),
-    )
-  )
-    items.push(pinned);
-  let prev = "";
   const today = new Date().setHours(0, 0, 0, 0);
-  for (const m of rows) {
-    const g = group(m, today);
-    if (g !== prev) items.push(g);
-    prev = g;
-    items.push(m);
-  }
+  // Cache group boundaries, not the text of a row or an editor instance.
+  const { items, getItemKey } = React.useMemo(() => {
+    const items: (number | string)[] = [];
+    if (
+      fold &&
+      !trash &&
+      !hits &&
+      all().some(
+        (m) =>
+          m.pin &&
+          !m.deleted &&
+          tags.every((x) => m.tags.includes(x)) &&
+          (!folder ||
+            matches(
+              m,
+              state.folders.find((f) => f.id === folder)!,
+            )),
+      )
+    )
+      items.push(pinned);
+    let prev = "";
+    for (let i = 0; i < rows.length; i++) {
+      const g = group(rows[i], today);
+      if (g !== prev) items.push(g);
+      prev = g;
+      items.push(i);
+    }
+    const getItemKey = (i: number) => {
+      const entry = items[i];
+      return typeof entry === "string" ? entry : rows[entry].id;
+    };
+    return { items, getItemKey };
+  }, [layout, today, prefs.lang]);
   const v = useVirtualizer({
     useAnimationFrameWithResizeObserver: true,
     count: items.length,
-    getItemKey: (i) => {
-      const entry = items[i];
-      return typeof entry === "string" ? entry : entry.id;
-    },
+    getItemKey,
     getScrollElement: () => ref.current,
     estimateSize: (i) => (typeof items[i] === "string" ? 42 : 69),
     overscan: 6,
   });
   useLayoutEffect(() => {
-    const i = items.findIndex((x) => typeof x !== "string" && x.id === active);
+    const i = items.findIndex(
+      (x) => typeof x === "number" && rows[x].id === active,
+    );
     if (i >= 0) v.scrollToIndex(i, { align: "auto" });
   }, [active, q]);
   return (
@@ -945,7 +1055,8 @@ function Rows({ rows }: { rows: Meta[] }) {
       )}
       <div style={{ height: v.getTotalSize(), position: "relative" }}>
         {v.getVirtualItems().map((x) => {
-          const m = items[x.index],
+          const item = items[x.index],
+            m = typeof item === "number" ? rows[item] : item,
             style = { top: x.start, height: x.size };
           if (typeof m === "string")
             return (
@@ -1570,7 +1681,8 @@ function App() {
   const visibleMenu = lastMenu.current;
   const formatting = visibleMenu?.items.some((x) => x[2] === Bold);
   const wide = !quick && side && innerWidth > left + middle + 390;
-  const rows = quick ? [] : list();
+  const view = quick ? null : noteView();
+  const rows = view?.rows ?? [];
   return (
     <main className={quick ? "quick" : ""}>
       {!quick && (
@@ -1585,7 +1697,19 @@ function App() {
               } as React.CSSProperties
             }
           >
-            <Nav />
+            <Nav
+              version={notes.navigation}
+              folders={state.folders}
+              tags={tags}
+              folder={folder}
+              lang={prefs.lang}
+              trash={trash}
+              clock={
+                state.folders.some((f) => f.created || f.updated)
+                  ? Date.now()
+                  : undefined
+              }
+            />
           </div>
           {wide && divider(true)}
         </>
@@ -1643,7 +1767,7 @@ function App() {
                 run={create}
               />
             </header>
-            <Rows rows={rows} />
+            <Rows rows={rows} layout={view!.layout} />
           </section>
           {divider(false)}
         </>
@@ -1959,8 +2083,15 @@ async function start() {
   await recover();
   if (!quick) await call("migrated");
   if (quick) await create();
-  else
-    await choose(list().find((x) => x.id === localStorage.active) ?? list()[0]);
+  else {
+    const saved = localStorage.active,
+      rows = list();
+    await choose(
+      notes.has(saved)
+        ? (rows.find((x) => x.id === saved) ?? rows[0])
+        : rows[0],
+    );
+  }
   render();
   await call("ready");
 }

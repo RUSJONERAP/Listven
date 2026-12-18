@@ -8,6 +8,7 @@ import {
   clean,
   tagRE,
   notes,
+  quickTags,
   prefs,
   t,
   describe,
@@ -42,14 +43,16 @@ function decorations(e: Editor) {
         ].slice(0, 32);
         tr.doc.descendants((node, pos) => {
           if (!node.text) return;
-          for (const match of node.text.matchAll(tagRE))
-            all.push(
-              Decoration.inline(
-                pos + match.index! + match[1].length,
-                pos + match.index! + match[0].length,
-                { class: "tag" },
-              ),
-            );
+          if (node.text.includes("#"))
+            for (const match of node.text.matchAll(tagRE))
+              all.push(
+                Decoration.inline(
+                  pos + match.index! + match[1].length,
+                  pos + match.index! + match[0].length,
+                  { class: "tag" },
+                ),
+              );
+          if (!words.length) return;
           const text = node.text.toLowerCase();
           for (const word of words)
             for (
@@ -108,15 +111,17 @@ function complete() {
   const prefix = p.parent
     .textBetween(0, p.parentOffset)
     .match(/(?:^|\s)#([\p{L}\p{N}_-]+)$/u)?.[1];
-  suggestion = prefix
-    ? ([...notes.values()]
-        .flatMap((m) => m.tags)
-        .find(
-          (x) =>
-            x.startsWith(prefix.toLowerCase()) && x !== prefix.toLowerCase(),
-        )
-        ?.slice(prefix.length) ?? "")
-    : "";
+  suggestion = "";
+  if (!prefix) return;
+  const lower = prefix.toLowerCase();
+  const matches = (x: string) => x.startsWith(lower) && x !== lower;
+  let tag = quickTags.find(matches);
+  if (!tag)
+    for (const m of notes.values()) {
+      tag = m.tags.find(matches);
+      if (tag) break;
+    }
+  suggestion = tag?.slice(prefix.length) ?? "";
 }
 export async function link() {
   const target = editor;

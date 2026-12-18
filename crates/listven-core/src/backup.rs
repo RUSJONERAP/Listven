@@ -105,6 +105,23 @@ impl Store {
     pub fn last(&self) -> Result<i64> {
         Ok(self.setting("last")?.parse().unwrap_or_default())
     }
+    /// Run the existing Backup API, validation and rotation on a dedicated
+    /// connection. Only the timestamp is written to the live WAL database.
+    pub fn background_backup(root: &Path) -> Result<()> {
+        let db = Connection::open_with_flags(
+            root.join("Listven.db"),
+            OpenFlags::SQLITE_OPEN_READ_WRITE,
+        )?;
+        db.execute_batch(
+            "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;",
+        )?;
+        let store = Self {
+            db,
+            root: root.into(),
+        };
+        store.backup()?;
+        Ok(())
+    }
     pub fn backup(&self) -> Result<PathBuf> {
         let dir = self.folder()?;
         let path = snapshot(&self.db, &dir)?;

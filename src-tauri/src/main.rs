@@ -32,10 +32,17 @@ struct State {
     exit: AtomicBool,
     both: AtomicBool,
     quick_lock: Mutex<()>,
+    snapshots: Mutex<()>,
     bounds: Mutex<Option<[i32; 5]>>,
     hot: Mutex<String>,
 }
 impl State {
+    // Always acquire before the store when both are needed.
+    fn snapshot_lock(&self) -> Result<MutexGuard<'_, ()>> {
+        self.snapshots
+            .lock()
+            .map_err(|_| anyhow!("Backup unavailable"))
+    }
     fn store(&self) -> Result<MutexGuard<'_, Store>> {
         self.db.lock().map_err(|_| anyhow!("Storage unavailable"))
     }
@@ -222,10 +229,13 @@ fn maintenance(app: AppHandle) {
                 if app.get_webview_window("quick").is_some() {
                     return Ok(());
                 }
+                let _snapshot = s.snapshot_lock()?;
                 let mut db = s.store()?;
                 let expired = db.clean()?;
                 if now().saturating_sub(db.last()?) >= count(&db.prefs()?, "hours", 24) * 3600000 {
-                    db.backup()?;
+                    drop(db);
+                    Store::background_backup(&s.root)?;
+                    db = s.store()?;
                 }
                 app.emit_to(
                     "main",
@@ -284,6 +294,7 @@ fn run() -> Result<()> {
             both: false.into(),
             bounds: Mutex::new(bounds),
             quick_lock: Mutex::new(()),
+            snapshots: Mutex::new(()),
             hot: Mutex::new(String::new()),
         })
         .invoke_handler(tauri::generate_handler![
