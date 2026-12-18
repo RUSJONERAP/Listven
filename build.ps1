@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location $PSScriptRoot
-$version = '0.4.0'
+$version = '0.4.1'
 $base = "Listven-$version-x64"
 $folder = "release/app-$version"
 $wix = if (Test-Path .tools/wix.exe) { '.tools/wix.exe' } else { (Get-Command wix.exe).Source }
@@ -21,7 +21,7 @@ if (Test-Path 'release/app-0.2.2/Listven.exe') {
 }
 & $wix build -arch x64 installer.wxs -o "release/$base.msi"
 Compress-Archive -LiteralPath "$folder/Listven.exe","$folder/listven-mcp.exe" -DestinationPath "release/$base-portable.zip" -Force
-if (Test-Path 'release/Listven-0.3.0-x64.msi') { ./tests/installer.ps1 }
+if (Test-Path 'release/Listven-0.4.0-x64.msi') { ./tests/installer.ps1 }
 $files = "$base.msi","$base-portable.zip","app-$version/Listven.exe","app-$version/listven-mcp.exe"
 $files | ForEach-Object {
   $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath "release/$_").Hash

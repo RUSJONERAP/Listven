@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RUSJONERAP/Listven/releases/download/v0.4.0/Listven-0.4.0-x64.msi"><strong>Скачать для Windows x64</strong></a>
+  <a href="https://github.com/RUSJONERAP/Listven/releases/download/v0.4.1/Listven-0.4.1-x64.msi"><strong>Скачать для Windows x64</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/RUSJONERAP/Listven/releases/download/v0.4.0/Listven-0.4.0-x64-portable.zip">Версия без установки</a>
+  <a href="https://github.com/RUSJONERAP/Listven/releases/download/v0.4.1/Listven-0.4.1-x64-portable.zip">Версия без установки</a>
   &nbsp; · &nbsp;
   <a href="docs/GUIDE.md">Руководство</a>
   &nbsp; · &nbsp;
@@ -51,7 +51,7 @@
 
 ## Установка и данные
 
-**[Listven 0.4.0](https://github.com/RUSJONERAP/Listven/releases/tag/v0.4.0)** работает на Windows x64 с Microsoft Edge WebView2 Runtime. Закройте Listven перед обновлением MSI. Для запуска без установки распакуйте ZIP и оставьте оба EXE в одной папке. Откройте `Listven.exe`. Сборка без цифровой подписи. [Перенос и откат](docs/MIGRATION.md).
+**[Listven 0.4.1](https://github.com/RUSJONERAP/Listven/releases/tag/v0.4.1)** работает на Windows x64 с Microsoft Edge WebView2 Runtime. Закройте Listven перед обновлением MSI. Для запуска без установки распакуйте ZIP и оставьте оба EXE в одной папке. Откройте `Listven.exe`. Сборка без цифровой подписи. [Перенос и откат](docs/MIGRATION.md).
 
 ## Подключение ИИ
 
@@ -64,7 +64,11 @@
 > [!TIP]
 > Перед обновлением создайте резервную копию через **Настройки → Данные → Создать копию**. Для переноса на другой компьютер используйте эту копию. Данные и резервные копии не зашифрованы.
 
-## Разработка 0.4.0
+## Что ускорили в 0.4.1
+
+На тестовой базе из 50 000 записей медиана переключения заметок снизилась с 70 до 10 мс, а открытия быстрой заметки — с 488 до 220 мс. На небольших коллекциях разница скромнее. [Методика и результаты аудита](docs/PERFORMANCE-AUDIT.md).
+
+## Разработка 0.4.1
 
 Интерфейс написан на React и TypeScript. Редактор работает на Tiptap, оболочка Windows — на Rust, Tauri 2 и WebView2. За хранение и полнотекстовый поиск отвечает SQLite с FTS5.
 

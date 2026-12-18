@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
-const exe = process.argv[2] || "release/app-0.4.0/Listven.exe";
+const exe = process.argv[2] || "release/app-0.4.1/Listven.exe";
 async function run(options) {
   const child = spawnSync(process.execPath, ["tests/native.mjs"], {
     stdio: "inherit",

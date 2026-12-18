@@ -1472,7 +1472,7 @@ function Preferences() {
               </small>
             </div>
             <h4>
-              Listven 0.4.0 ·{" "}
+              Listven 0.4.1 ·{" "}
               {t("Локально, без синхронизации", "Local only, sync off")}
             </h4>
             <small>{state.root}</small>
