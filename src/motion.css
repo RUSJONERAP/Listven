@@ -627,8 +627,8 @@ figure:hover {
 .modal.folder > button {
   margin-top: 9px;
 }
-.modal.folder label {
-  padding: 4px 0;
+.modal.folder > label {
+  padding: 9px 0 0;
 }
 .modal.folder > button {
   margin-left: auto;
