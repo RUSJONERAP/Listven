@@ -56,6 +56,23 @@ export async function inspect(page, theme) {
   await size(1190, 760);
   await click(settings);
   await select(1, theme);
+  const keys = el(".prefs .keys kbd");
+  assert.deepEqual(await keys.allTextContents(), [
+    "Ctrl + N",
+    "Ctrl + F",
+    "Ctrl + Shift + F",
+  ]);
+  assert.ok(
+    await keys.evaluateAll((elements) =>
+      elements.every(
+        (key, i) =>
+          !i ||
+          key.getBoundingClientRect().left -
+            elements[i - 1].getBoundingClientRect().right >
+            10,
+      ),
+    ),
+  );
   await el(".prefs .choice").first().hover();
   const arrowGap = await el(".prefs .choice")
     .first()
@@ -227,10 +244,26 @@ export async function inspect(page, theme) {
   await el(".folder input").first().fill("Отпуск");
   await select(0, "1");
   await el(".folder input").nth(1).fill("#отпуск");
-  for (const cb of await el(".folder input[type=checkbox]").all())
-    await click(cb);
+
   for (const num of await el(".folder input[type=number]").all())
     await num.fill("3");
+  const features = el(".folder-features input");
+  const all = features.first();
+  await click(all);
+  assert.equal(await el(".folder-features input:checked").count(), 5);
+  await click(features.nth(1));
+  assert.equal(await all.isChecked(), false);
+  assert.equal(await el(".folder-features input:checked").count(), 3);
+  await click(all);
+  await click(all);
+  assert.equal(await el(".folder-features input:checked").count(), 0);
+  await click(all);
+  assert.equal(await el(".folder input").nth(1).inputValue(), "#отпуск");
+  assert.equal(await el(".folder input[type=number]").last().inputValue(), "3");
+  assert.ok(
+    await el(".folder").evaluate((e) => e.scrollHeight <= e.clientHeight + 1),
+  );
+  await wait(210);
   await shot("smart");
   await click(".folder>button");
   await hidden(".modal");
@@ -238,6 +271,7 @@ export async function inspect(page, theme) {
   assert.equal(await el(".row").count(), 2);
   await right("nav>button:nth-of-type(3)");
   await item("Изменить");
+  assert.equal(await el(".folder-features input:checked").count(), 5);
   await el(".folder input").first().fill("Каникулы");
   await click(".folder>button");
   await hidden(".modal");

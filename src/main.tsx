@@ -632,6 +632,7 @@ function format(): Action[] {
     [t("Повторить", "Redo"), () => c().redo().run(), Redo2],
   ];
 }
+const features = ["files", "tasks", "pin", "unfinished"] as const;
 function folderForm(f?: Filter) {
   draft = f
     ? structuredClone(f)
@@ -735,7 +736,7 @@ function Button({
       onMouseDown={(e) => e.preventDefault()}
       onClick={run}
     >
-      {Icon ? <Icon /> : "Aa"}
+      {Icon ? <Icon /> : <span className="format-type">Aa</span>}
     </button>
   );
 }
@@ -1378,8 +1379,18 @@ function Preferences() {
               </label>
             </div>
             <small className="keys">
-              Ctrl N · {t("Создать", "New")}　 Ctrl F · {t("Найти", "Find")}　
-              Ctrl Shift F · {t("Поиск", "Search")}
+              <span>
+                <kbd>Ctrl + N</kbd>
+                {t("Создать", "New note")}
+              </span>
+              <span>
+                <kbd>Ctrl + F</kbd>
+                {t("Найти в заметке", "Find in note")}
+              </span>
+              <span>
+                <kbd>Ctrl + Shift + F</kbd>
+                {t("Поиск по заметкам", "Search notes")}
+              </span>
             </small>
           </>
         ) : (
@@ -1553,8 +1564,8 @@ function Dialog({
               label={t("Совпадение условий", "Match")}
               value={String(+draft.any)}
               options={[
-                ["0", t("Все", "All")],
-                ["1", t("Любое", "Any")],
+                ["0", t("Все условия", "All conditions")],
+                ["1", t("Хотя бы одно", "Any condition")],
               ]}
               onChange={(v) => {
                 draft.any = v === "1";
@@ -1573,40 +1584,87 @@ function Dialog({
                 e.target.value.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) ?? [];
             }}
           />
-          {(["files", "tasks", "pin", "unfinished"] as const).map((k, i) => (
-            <label key={k}>
-              {
-                [
-                  t("Вложения", "Attachments"),
-                  t("Чек-листы", "Checklists"),
-                  t("Закреплённые", "Pinned"),
-                  t("Незавершённые", "Unchecked"),
-                ][i]
-              }
+
+          <div className="setting-group folder-features">
+            <label>
+              <strong>{t("Выбрать все", "Select all")}</strong>
               <input
                 type="checkbox"
-                defaultChecked={draft[k]}
-                onChange={(e) => (draft[k] = e.target.checked)}
+                checked={features.every((k) => draft[k])}
+                onChange={(e) => {
+                  for (const k of features) draft[k] = e.target.checked;
+                  render();
+                }}
               />
             </label>
-          ))}
-          {(["created", "updated"] as const).map((k, i) => (
-            <label key={k}>
-              {
-                [
-                  t("Дней с создания, не более", "Days since creation, up to"),
-                  t("Дней с изменения, не более", "Days since edit, up to"),
-                ][i]
-              }
-              <input
-                type="number"
-                min={0}
-                placeholder="—"
-                defaultValue={draft[k] || ""}
-                onChange={(e) => (draft[k] = Math.max(0, +e.target.value))}
-              />
-            </label>
-          ))}
+            {features.map((k, i) => (
+              <label key={k}>
+                {
+                  [
+                    t("Есть вложения", "Has attachments"),
+                    t("Есть чек-листы", "Has checklists"),
+                    t("Заметка закреплена", "Is pinned"),
+                    t("Есть невыполненные пункты", "Has unchecked items"),
+                  ][i]
+                }
+                <input
+                  type="checkbox"
+                  checked={draft[k]}
+                  onChange={(e) => {
+                    draft[k] = e.target.checked;
+                    render();
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          <div
+            className="setting-group folder-dates"
+            role="group"
+            aria-labelledby="date-heading"
+          >
+            <div className="date-heading">
+              <strong id="date-heading">
+                {t("Даты заметок", "Note dates")}
+              </strong>
+              <span>{t("За последние", "In the last")}</span>
+            </div>
+            {(["created", "updated"] as const).map((k) => (
+              <label key={k}>
+                {k === "created"
+                  ? t("Когда заметку создали", "When the note was created")
+                  : t(
+                      "Когда её последний раз меняли",
+                      "When it was last edited",
+                    )}
+                <span>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="—"
+                    defaultValue={draft[k] || ""}
+                    aria-describedby="date-help"
+                    onChange={(e) => {
+                      draft[k] = Math.max(0, +e.target.value);
+                    }}
+                  />
+                  {t("дн.", "days")}
+                </span>
+              </label>
+            ))}
+          </div>
+          <details id="date-help">
+            <summary>
+              {t(
+                "Пустое поле — за всё время. Как работают даты?",
+                "Blank means all time. How do dates work?",
+              )}
+            </summary>
+            {t(
+              "Допустим, вы создали заметку месяц назад и дописали её сегодня. Если поставить 7 только в первом поле, она не попадёт в папку. Если поставить 7 только во втором — попадёт. Период отсчитывается от текущего момента.",
+              "Suppose you wrote a note last month and edited it today. Entering 7 in the first field alone excludes it. Entering 7 in the second field alone includes it. Each period is measured back from now.",
+            )}
+          </details>
           <button
             disabled={!draft.name.trim()}
             onClick={() =>
